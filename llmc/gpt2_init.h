@@ -28,6 +28,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include "rand.h"
 
 // ============================================================================
@@ -252,12 +253,16 @@ static inline void gpt2_init_free_parameters(GPT2InitParameters* params) {
  * - Token embeddings (wte): Random normal, stddev=0.02
  * - Position embeddings (wpe): Random normal, stddev=0.01
  * - All weight matrices: Random normal, stddev=0.02
+ * - Residual projections (attn.c_proj, mlp.c_proj): Random normal, stddev=0.02/sqrt(2*n_layer)
  * - All bias vectors: Constant 0.0
  * - All layer norm gains (g): Constant 1.0
  * - All layer norm biases (b): Constant 0.0
  */
 static inline void gpt2_init_initialize_parameters(GPT2InitParameters* params, mt19937_state* rng_state) {
     const GPT2InitConfig* cfg = &params->config;
+
+    // GPT-2 initialization: residual projections are scaled by 1/sqrt(2*L) for training stability
+    float residual_scale = 1.0f / sqrtf(2.0f * cfg->n_layer);
 
     // Initialize embeddings
     // Token embeddings: random normal (includes padding positions)
@@ -276,8 +281,8 @@ static inline void gpt2_init_initialize_parameters(GPT2InitParameters* params, m
         gpt2_init_random_normal(block->attn.c_attn.w, cfg->n_embd * 3 * cfg->n_embd, 0.0f, 0.02f, rng_state);
         gpt2_init_constant(block->attn.c_attn.b, 3 * cfg->n_embd, 0.0f);
 
-        // Attention layer - output projection
-        gpt2_init_random_normal(block->attn.c_proj.w, cfg->n_embd * cfg->n_embd, 0.0f, 0.02f, rng_state);
+        // Attention layer - output projection (scaled for residual connection)
+        gpt2_init_random_normal(block->attn.c_proj.w, cfg->n_embd * cfg->n_embd, 0.0f, 0.02f * residual_scale, rng_state);
         gpt2_init_constant(block->attn.c_proj.b, cfg->n_embd, 0.0f);
 
         // Layer norm 2
@@ -288,8 +293,8 @@ static inline void gpt2_init_initialize_parameters(GPT2InitParameters* params, m
         gpt2_init_random_normal(block->mlp.c_fc.w, cfg->n_embd * 4 * cfg->n_embd, 0.0f, 0.02f, rng_state);
         gpt2_init_constant(block->mlp.c_fc.b, 4 * cfg->n_embd, 0.0f);
 
-        // MLP - projection back
-        gpt2_init_random_normal(block->mlp.c_proj.w, 4 * cfg->n_embd * cfg->n_embd, 0.0f, 0.02f, rng_state);
+        // MLP - projection back (scaled for residual connection)
+        gpt2_init_random_normal(block->mlp.c_proj.w, 4 * cfg->n_embd * cfg->n_embd, 0.0f, 0.02f * residual_scale, rng_state);
         gpt2_init_constant(block->mlp.c_proj.b, cfg->n_embd, 0.0f);
     }
 
