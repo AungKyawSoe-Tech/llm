@@ -103,7 +103,7 @@ typedef struct {
     unsigned int MATRIX_A[2];
 } mt19937_state;
 
-static inline void manual_seed(mt19937_state* state, unsigned int seed) {
+void manual_seed(mt19937_state* state, unsigned int seed) {
     state->MATRIX_A[0] = 0x0u;
     state->MATRIX_A[1] = 0x9908b0df;
     state->state_[0] = seed & 0xffffffff;
@@ -115,7 +115,7 @@ static inline void manual_seed(mt19937_state* state, unsigned int seed) {
     state->next_ = 0;
 }
 
-static inline void next_state(mt19937_state* state) {
+void next_state(mt19937_state* state) {
     state->left_ = MERSENNE_STATE_N;
     state->next_ = 0;
     unsigned int y, j;
@@ -131,7 +131,7 @@ static inline void next_state(mt19937_state* state) {
     state->state_[MERSENNE_STATE_N - 1] = state->state_[MERSENNE_STATE_M - 1] ^ (y >> 1) ^ state->MATRIX_A[y & 0x1];
 }
 
-static inline unsigned int randint32(mt19937_state* state) {
+unsigned int randint32(mt19937_state* state) {
     if (!state) return 0;
     if (state->MATRIX_A[0] != 0 || state->MATRIX_A[1] != 0x9908b0df) manual_seed(state, 5489); // auto-initialize
     if (--state->left_ <= 0) {
@@ -145,19 +145,19 @@ static inline unsigned int randint32(mt19937_state* state) {
     return y;
 }
 
-static inline unsigned long long randint64(mt19937_state* state) {
+inline unsigned long long randint64(mt19937_state* state) {
     return (((unsigned long long)(randint32(state)) << 32) | randint32(state));
 }
 
-static inline float randfloat32(mt19937_state* state) {
+inline float randfloat32(mt19937_state* state) {
     return (randint32(state) & ((1ull << 24) - 1)) * (1.0f / (1ull << 24));
 }
 
-static inline double randfloat64(mt19937_state* state) {
+inline double randfloat64(mt19937_state* state) {
     return (randint64(state) & ((1ull << 53) - 1)) * (1.0 / (1ull << 53));
 }
 
-static inline void uniform_(float* data, unsigned int numel, float from, float to, mt19937_state* state) {
+void uniform_(float* data, unsigned int numel, float from, float to, mt19937_state* state) {
     for (unsigned int t = 0; t < numel; t++) {
         data[t] = randfloat32(state) * (to - from) + from;
     }
@@ -165,7 +165,7 @@ static inline void uniform_(float* data, unsigned int numel, float from, float t
 
 // Box-Muller transform: maps uniform random numbers to Gaussian distributed numbers
 // https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform
-static inline void normal_fill_16(float* data, float mean, float std) {
+void normal_fill_16(float* data, float mean, float std) {
     #define EPSILONE 1e-12f
     for (unsigned int t = 0; t < 8; t++) {
         float u1 = 1 - data[t];
@@ -177,7 +177,7 @@ static inline void normal_fill_16(float* data, float mean, float std) {
     }
 }
 
-static inline void normal_fill(float* data, unsigned int numel, float mean, float std, mt19937_state* state) {
+void normal_fill(float* data, unsigned int numel, float mean, float std, mt19937_state* state) {
     for (unsigned int t = 0; t < numel; t++) {
         data[t] = randfloat32(state);
     }
@@ -194,7 +194,7 @@ static inline void normal_fill(float* data, unsigned int numel, float mean, floa
     }
 }
 
-static inline void normal_(float* data, unsigned int numel, float mean, float std, mt19937_state* state) {
+void normal_(float* data, unsigned int numel, float mean, float std, mt19937_state* state) {
     #define EPSILONE 1e-12f
     if (numel >= 16) {
         normal_fill(data, numel, mean, std, state);
@@ -220,13 +220,13 @@ static inline void normal_(float* data, unsigned int numel, float mean, float st
     }
 }
 
-static inline void init_identity_permutation(int *data, int numel) {
+void init_identity_permutation(int *data, int numel) {
     for (int i = 0; i < numel; i++) {
         data[i] = i;
     }
 }
 
-static inline void random_permutation(int* data, int numel, mt19937_state* state) {
+void random_permutation(int* data, int numel, mt19937_state* state) {
     for (int i = numel - 1; i > 0; i--) {
         // pick an index j in [0, i] with equal probability
         int j = randint32(state) % (i + 1);
